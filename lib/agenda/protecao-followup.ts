@@ -141,3 +141,15 @@ export class AgendaDeferredError extends Error {
     this.name = "AgendaDeferredError";
   }
 }
+
+/**
+ * Fork Converzon: a mensagem que NASCE de um evento da agenda ("horário
+ * marcado", "remarcado", "cancelado"...) fala DO compromisso, e a proteção
+ * existe para calar o resto (follow-up, campanha) enquanto ele está de pé.
+ * Sem esta exceção, o endereço da consulta presencial ficava retido até a hora
+ * da própria consulta — e, como o adiamento é do EVENTO inteiro, as outras
+ * regras do mesmo gatilho (mover o card no funil) ficavam presas junto.
+ */
+export function eventoDaPropriaAgenda(eventType: string | null | undefined): boolean {
+  return typeof eventType === "string" && eventType.startsWith("appointment.");
+}

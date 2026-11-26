@@ -52,6 +52,7 @@ export type Pessoa = {
 export type { OrigemDoAgendamento, SituacaoDoAgendamento } from "@/lib/agenda/tipos";
 
 import type { OrigemDoAgendamento, SituacaoDoAgendamento, TrilhaDaAgenda } from "@/lib/agenda/tipos";
+import type { CorDoCard, FichaDoCompromisso } from "@/lib/converzon/ficha-do-compromisso";
 
 export type Agendamento = {
   revision?:number;
@@ -68,6 +69,12 @@ export type Agendamento = {
   local?: string;
   origem: OrigemDoAgendamento;
   situacao: SituacaoDoAgendamento;
+  /** Fork Converzon: nascimento, pagamento, celular e origem da marcação. */
+  ficha?: FichaDoCompromisso;
+  /** Fork Converzon: a cor que o consultório deu ao card. */
+  cor?: CorDoCard | null;
+  /** Fork Converzon: o link do Meet, quando pronto. */
+  linkDaReuniao?: string | null;
 };
 
 /** Um horário oferecido pelo painel de marcação. */

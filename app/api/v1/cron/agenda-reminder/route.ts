@@ -144,6 +144,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
 import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { meetVideoUrl } from "@/lib/agenda/google/meet";
+import { desmarcarSemResposta } from "@/lib/converzon/desmarcar-sem-resposta";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolverRemetenteDoLembrete } from "@/lib/agenda/remetente-do-lembrete";
@@ -804,7 +805,14 @@ async function handle(req: NextRequest): Promise<Response> {
     });
   }
 
-  return ok({ examinados: linhas.length, enviados, pulados, motivos }, { requestId });
+  // Fork Converzon: quem não respondeu ao pedido de confirmação tem a consulta
+  // desmarcada (desligado sem CONVERZON_DESMARCAR_SEM_RESPOSTA_HORAS).
+  const desmarcacao = await desmarcarSemResposta(admin, agora, requestId, montarLembrete);
+
+  return ok(
+    { examinados: linhas.length, enviados, pulados, motivos, desmarcados: desmarcacao.desmarcados },
+    { requestId },
+  );
 }
 
 export const GET = handle;

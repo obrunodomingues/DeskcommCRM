@@ -239,7 +239,17 @@ export function HistoricoDaAgenda({
                     </Link>
                     <div className="truncate text-[11px] text-text-muted">
                       {a.tipo || t("Agendamento")}
-                      {pessoa ? ` · ${t("com")} ${pessoa.nome}` : ""}
+                      {/* Fork Converzon: no consultório quem atende é sempre o mesmo, e o que
+                          interessa é DE ONDE veio a marcação (CRM, IA ou site). */}
+                      {a.ficha?.origem === "crm"
+                        ? ` · ${t("Agendamento CRM")}`
+                        : a.ficha?.origem === "ia"
+                          ? ` · ${t("Agendamento IA")}`
+                          : a.ficha?.origem === "site"
+                            ? ` · ${t("Agendamento site")}`
+                            : pessoa
+                              ? ` · ${t("com")} ${pessoa.nome}`
+                              : ""}
                     </div>
                   </div>
                   {pessoa && <AvatarDaPessoa pessoa={pessoa} tamanho="sm" />}

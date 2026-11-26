@@ -9,6 +9,11 @@ const bulkMutate = vi.hoisted(() => vi.fn());
 const bulkMutateAsync = vi.hoisted(() => vi.fn());
 const toastSuccess = vi.hoisted(() => vi.fn());
 
+vi.mock("@/hooks/converzon/useApagarContatosCompletos", () => ({ useApagarContatosCompletos: () => ({ mutate: vi.fn(), isPending: false }) }));
+vi.mock("@tanstack/react-query", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-query")>()),
+  useQueryClient: () => ({ getQueryData: () => undefined }),
+}));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get, post: vi.fn(), patch: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
 vi.mock("sonner", () => ({ toast: { success: toastSuccess, warning: vi.fn(), error: vi.fn() } }));

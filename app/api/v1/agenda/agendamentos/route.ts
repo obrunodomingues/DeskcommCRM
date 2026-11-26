@@ -17,6 +17,7 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { listaAgendamentos, type AgendamentoListado } from "@/lib/agenda/consulta";
+import { coresDosCompromissos, fichasDosCompromissos } from "@/lib/converzon/cor-do-compromisso";
 import { donosDaAgenda } from "@/lib/agenda/donos-da-agenda";
 import { lerOcupacaoExterna } from "@/lib/agenda/ocupacao-externa";
 import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
@@ -294,7 +295,19 @@ export async function GET(req: NextRequest): Promise<Response> {
     }
   }
 
-  return ok([...resultado.agendamentos, ...externos], { requestId });
+  // Fork Converzon: a cor e a ficha de cada card (lib/converzon/cor-do-compromisso.ts).
+  const idsDaPagina = resultado.agendamentos.map((a) => a.id);
+  const [cores, fichas] = await Promise.all([
+    coresDosCompromissos(activeOrg.orgId, idsDaPagina),
+    fichasDosCompromissos(activeOrg.orgId, idsDaPagina),
+  ]);
+  const comCor = resultado.agendamentos.map((a) => ({
+    ...a,
+    cor: cores.get(a.id) ?? null,
+    ficha: fichas.get(a.id),
+  }));
+
+  return ok([...comCor, ...externos], { requestId });
 }
 
 export async function POST(req: NextRequest): Promise<Response> {

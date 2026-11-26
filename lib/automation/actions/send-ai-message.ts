@@ -1,5 +1,5 @@
 import { assertAgendaEffectSupabase } from "@/lib/agenda/efeito";
-import { protecaoAgendaSupabase } from "@/lib/agenda/protecao-followup";
+import { eventoDaPropriaAgenda, protecaoAgendaSupabase } from "@/lib/agenda/protecao-followup";
 /**
  * Ação `send_ai_message` — "Mensagem escrita pela IA".
  *
@@ -38,7 +38,8 @@ const TIPO = "send_ai_message";
 
 async function postponeUntil(ctx: ActionCtx, config: Record<string, unknown>): Promise<string | null> {
   const contato = checarGuardasDeContato(ctx);
-  if (contato.ok) {
+  // Fork Converzon: a mensagem sobre o próprio compromisso não espera por ele.
+  if (contato.ok && !eventoDaPropriaAgenda(ctx.event?.event_type)) {
     const protection = (await protecaoAgendaSupabase(ctx.admin, ctx.organizationId, [contato.contact.id])).get(contato.contact.id)!;
     if (protection.motivo === "leitura_indisponivel") throw new Error("agenda_read_failed");
     if (protection.adiar) return protection.reavaliar_em;

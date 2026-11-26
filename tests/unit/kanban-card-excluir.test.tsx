@@ -24,6 +24,7 @@ const get = vi.hoisted(() => vi.fn());
  */
 const permissao = vi.hoisted(() => vi.fn((_chave: string) => true));
 
+vi.mock("@/hooks/converzon/useApagarContatosCompletos", () => ({ useApagarContatosCompletos: () => ({ mutate: vi.fn(), isPending: false }) }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { post, get, patch: vi.fn() } }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({

@@ -1,4 +1,5 @@
 "use client";
+import { useApagarContatosCompletos } from "@/hooks/converzon/useApagarContatosCompletos";
 import { useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import {
@@ -57,6 +58,11 @@ export function KanbanCardActions({ lead, pipelineId }: KanbanCardActionsProps) 
   // Excluir um card é a mesma ação da barra de seleção, com um id só: mesma
   // rota, mesmo gate de papel, mesmo evento e auditoria.
   const bulk = useBulkAction(pipelineId);
+  // Fork Converzon: no consultório, excluir no funil apaga o contato inteiro
+  // (conversas, mensagens, cards) — senão a conversa ficava no WhatsApp.
+  const apagarTudo = useApagarContatosCompletos();
+  const excluiContatoInteiro =
+    !!org?.capacidades_ligadas?.includes("converzon_consultorio") && !!lead.contact_id;
   // D10: só consulta quando o diálogo de excluir abre — não é gasto em toda
   // renderização do card.
   const { data: propostaEnviada } = usePropostaEnviadaDoLead(lead.id, deleteOpen);
@@ -237,9 +243,13 @@ export function KanbanCardActions({ lead, pipelineId }: KanbanCardActionsProps) 
           <AlertDialogHeader>
             <AlertDialogTitle>{`${t("Excluir")} "${lead.title}"?`}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t(
-                "O card sai do funil com o histórico de atividades. O contato e as conversas continuam. Esta ação não pode ser desfeita.",
-              )}
+              {excluiContatoInteiro
+                ? t(
+                    "Apaga o contato, as conversas, as mensagens e os cards do funil. Some também do WhatsApp do CRM. Esta ação não pode ser desfeita.",
+                  )
+                : t(
+                    "O card sai do funil com o histórico de atividades. O contato e as conversas continuam. Esta ação não pode ser desfeita.",
+                  )}
               {propostaEnviada && (
                 <>
                   {" "}
@@ -260,9 +270,13 @@ export function KanbanCardActions({ lead, pipelineId }: KanbanCardActionsProps) 
             */}
             <AlertDialogAction
               className={buttonVariants({ variant: "destructive" })}
-              disabled={bulk.isPending}
+              disabled={bulk.isPending || apagarTudo.isPending}
               onClick={(e) => {
                 e.preventDefault();
+                if (excluiContatoInteiro && lead.contact_id) {
+                  apagarTudo.mutate([lead.contact_id], { onSuccess: () => setDeleteOpen(false) });
+                  return;
+                }
                 bulk.mutate(
                   { action: "delete", lead_ids: [lead.id], params: {} },
                   { onSuccess: () => setDeleteOpen(false) },
