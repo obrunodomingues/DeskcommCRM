@@ -17,6 +17,11 @@ import { BulkActionBar } from "@/components/kanban/BulkActionBar";
  */
 
 const mutate = vi.fn();
+vi.mock("@/hooks/converzon/useApagarContatosCompletos", () => ({ useApagarContatosCompletos: () => ({ mutate: vi.fn(), isPending: false }) }));
+vi.mock("@tanstack/react-query", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-query")>()),
+  useQueryClient: () => ({ getQueryData: () => undefined }),
+}));
 vi.mock("@/hooks/kanban/useBulkAction", () => ({
   useBulkAction: () => ({ mutate, isPending: false }),
 }));
