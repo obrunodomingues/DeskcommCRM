@@ -832,8 +832,14 @@ function VisaoDeMes({
 
   /**
    * Soltar num dia: o horário PUBLICADO daquele dia na mesma hora do card; sem
-   * ele, o primeiro publicado do dia; sem nenhum, a proposta sai com
-   * `instante: null` e a razão — o mesmo contrato do arraste da semana.
+   * ele, o primeiro publicado do dia; sem nenhum, ENCAIXE na mesma hora do card.
+   *
+   * Quem arrasta é sempre uma pessoa da equipe (a grade só recebe
+   * `onArrastarPara` junto com `onMarcarEm`), e a rota deixa pessoa marcar fora
+   * da grade conferindo só a ocupação real (`exigeSemSobreposicao`). Exigir
+   * horário publicado aqui travava a remarcação dentro da antecedência mínima
+   * do tipo (7 dias no consultório), que é regra para a IA e o site.
+   * Dia que já passou continua recusado.
    */
   function soltarNoDia(id: string, chave: string) {
     const card = agendamentos.find((a) => a.id === id);
@@ -843,11 +849,18 @@ function VisaoDeMes({
     const mesmaHora = publicados.find(
       (h) => rotuloHora(new Date(h.instante), fuso) === rotuloHora(new Date(card.comeca), fuso),
     );
-    const alvo = mesmaHora ?? publicados[0] ?? null;
+    const publicado = mesmaHora ?? publicados[0] ?? null;
+    if (publicado) {
+      interacao.onArrastarPara({ id, instante: publicado.instante, razao: "" });
+      return;
+    }
+    const p = partesNoFuso(new Date(card.comeca), fuso);
+    const encaixe = instanteDoMinuto(new Date(`${chave}T12:00:00`), p.hora * 60 + p.minuto, fuso);
+    const passou = encaixe.getTime() <= agora.getTime();
     interacao.onArrastarPara({
       id,
-      instante: alvo?.instante ?? null,
-      razao: alvo ? "" : t("Não há horário livre neste dia."),
+      instante: passou ? null : encaixe.toISOString(),
+      razao: passou ? t("Esse horário já passou.") : "",
     });
   }
 

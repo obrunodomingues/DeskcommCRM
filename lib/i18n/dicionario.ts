@@ -1756,6 +1756,7 @@ export const DICIONARIO: Traducoes = {
   "Primeiro atendimento enviado.": { es: "Primera atención enviada." },
   "Respostas declaradas": { es: "Respuestas declaradas" },
   "Não há horário livre neste dia.": { es: "No hay horario libre en este día." },
+  "Esse horário já passou.": { es: "Ese horario ya pasó." },
   "3 meses": { es: "3 meses" },
   "Esconder a lista de agendamentos": { es: "Ocultar la lista de citas" },
   "Mostrar a lista de agendamentos": { es: "Mostrar la lista de citas" },

@@ -37,17 +37,21 @@ export function VisaoDeTresMeses({
   const localeDaData = useLocaleDeData();
   const inicio = startOfMonth(ancora);
   const meses = [inicio, addMonths(inicio, 1), addMonths(inicio, 2)];
+  // Uma busca por mês: a rota recusa recorte maior que MAXIMO_DE_DIAS (62), e os
+  // três meses juntos passam disso. Com uma busca só, a tela ficava sem marca.
   // Objeto novo a cada render é seguro aqui: a chave do react-query compara pelo
   // conteúdo (de/ate), então a busca só refaz quando o mês de início muda.
-  const recorte = {
-    de: startOfWeek(inicio, { weekStartsOn: 0 }).toISOString(),
-    ate: addDays(startOfMonth(addMonths(inicio, 3)), 7).toISOString(),
-  };
-  const { data: agendamentos } = useAgendamentos(recorte);
+  const recorteDoMes = (mes: Date) => ({
+    de: mes.toISOString(),
+    ate: startOfMonth(addMonths(mes, 1)).toISOString(),
+  });
+  const primeiroMes = useAgendamentos(recorteDoMes(inicio)).data;
+  const segundoMes = useAgendamentos(recorteDoMes(addMonths(inicio, 1))).data;
+  const terceiroMes = useAgendamentos(recorteDoMes(addMonths(inicio, 2))).data;
 
   const porDia = React.useMemo(() => {
     const mapa = new Map<string, Agendamento[]>();
-    for (const a of agendamentos ?? []) {
+    for (const a of [...(primeiroMes ?? []), ...(segundoMes ?? []), ...(terceiroMes ?? [])]) {
       if (a.situacao === "cancelled") continue;
       const chave = diaLocalISO(new Date(a.comeca), fuso);
       const lista = mapa.get(chave) ?? [];
@@ -55,7 +59,7 @@ export function VisaoDeTresMeses({
       mapa.set(chave, lista);
     }
     return mapa;
-  }, [agendamentos, fuso]);
+  }, [primeiroMes, segundoMes, terceiroMes, fuso]);
 
   const hoje = diaLocalISO(agora, fuso);
 
