@@ -467,3 +467,37 @@ button[data-conversation-id]:hover {
     transform: none;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   IMPRESSÃO DA AGENDA: o consultório imprime o mês para deixar na mesa.
+   Só vale com a tela da Agenda aberta. Some o que é navegação e botão, a
+   página deixa de ter altura fixa (senão a impressão corta na primeira
+   folha) e as cores dos cards saem no papel.
+   ───────────────────────────────────────────────────────────────────────── */
+@media print {
+  @page { size: A4 landscape; margin: 8mm; }
+  body:has([data-testid="tela-agenda"]) [data-lado-invertido],
+  body:has([data-testid="tela-agenda"]) header.sticky,
+  body:has([data-testid="tela-agenda"]) [data-testid="tela-agenda"] button:not([data-testid^="chip-mes-"]) {
+    display: none !important;
+  }
+  body:has([data-testid="tela-agenda"]) *,
+  body:has([data-testid="tela-agenda"]) *::before {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body:has([data-testid="tela-agenda"]),
+  body:has([data-testid="tela-agenda"]) main,
+  body:has([data-testid="tela-agenda"]) [data-testid="tela-agenda"],
+  body:has([data-testid="tela-agenda"]) [data-testid="tela-agenda"] * {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  body:has([data-testid="tela-agenda"]) [data-testid="tela-agenda"] {
+    padding: 0 !important;
+  }
+  [data-grade-do-mes] > div {
+    break-inside: avoid;
+  }
+}

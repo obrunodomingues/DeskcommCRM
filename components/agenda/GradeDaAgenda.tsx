@@ -706,11 +706,17 @@ function ColunaDeDia({
 }
 
 /**
- * Fork Converzon — o card do mês no consultório: duas linhas com a ficha.
+ * Fork Converzon — o card do mês no consultório, feito para ser lido e IMPRESSO
+ * (o consultório imprime a agenda do mês): o cabeçalho e o paciente em três
+ * linhas, sem cortar texto, com o telefone em destaque na última.
  *
- *   14:00 · Consulta presencial · Particular
- *   Maria Souza · 08/03/1970 · (61) 99999-0000
+ *   14:00 · Presencial · Particular
+ *   Maria Souza
+ *   08/03/1970
+ *   (61) 99999-0000
  *
+ * O tipo perde o "Consulta" da frente ("Consulta presencial" vira
+ * "Presencial"): no card apertado, a palavra que distingue é a segunda.
  * O que faltar na ficha simplesmente não aparece. A cor que o consultório
  * escolheu (`agendamento.cor`) pinta o fundo; sem ela, a trilha de sempre.
  */
@@ -749,12 +755,11 @@ function CardDoMesDoConsultorio({
   onTerminarArraste: () => void;
 }) {
   const cancelado = c.situacao === "cancelled";
-  const linha1 = [rotuloHora(new Date(c.comeca), fuso), c.tipo ?? c.titulo, c.ficha?.pagamento]
+  const tipoCurto = (c.tipo ?? c.titulo).replace(/^consulta\s+(\S)/i, (_, l: string) => l.toUpperCase());
+  const cabecalho = [rotuloHora(new Date(c.comeca), fuso), tipoCurto, c.ficha?.pagamento]
     .filter(Boolean)
     .join(" · ");
-  const linha2 = [c.quemSeraAtendido, c.ficha?.nascimento, telefoneLegivel(c.ficha?.telefone)]
-    .filter(Boolean)
-    .join(" · ");
+  const telefone = telefoneLegivel(c.ficha?.telefone);
   return (
     <button
       type="button"
@@ -770,21 +775,29 @@ function CardDoMesDoConsultorio({
       onDragEnd={onTerminarArraste}
       onClick={() => onAbrir?.(c.id)}
       className={cn(
-        "relative block w-full overflow-hidden rounded-sm py-0.5 pl-2 pr-1 text-left",
+        "relative block w-full overflow-hidden rounded-sm py-1 pl-2.5 pr-1.5 text-left",
         "hover:ring-1 hover:ring-border-strong",
         arrastavel && "cursor-grab active:cursor-grabbing",
         cancelado && "line-through opacity-55",
       )}
       style={{ background: c.cor ? FUNDO_DA_COR[c.cor] : fundoDaTrilha(trilha, 14) }}
-      title={[linha1, linha2].filter(Boolean).join(" | ")}
+      title={[cabecalho, c.quemSeraAtendido, c.ficha?.nascimento, telefone].filter(Boolean).join(" | ")}
     >
       <span
         aria-hidden
         className="absolute inset-y-0 left-0 w-[3px]"
         style={{ backgroundColor: c.cor ? FAIXA_DA_COR[c.cor] : corDaTrilha(trilha) }}
       />
-      <span className="block truncate text-[10px] font-semibold leading-4 text-text">{linha1}</span>
-      {linha2 && <span className="block truncate text-[10px] leading-4 text-text-muted">{linha2}</span>}
+      <span className="block break-words text-[11px] font-semibold leading-4 text-text">{cabecalho}</span>
+      {c.quemSeraAtendido && (
+        <span className="block break-words text-[11px] leading-4 text-text">{c.quemSeraAtendido}</span>
+      )}
+      {c.ficha?.nascimento && (
+        <span className="block text-[11px] leading-4 text-text-muted">{c.ficha.nascimento}</span>
+      )}
+      {telefone && (
+        <span className="block text-[12px] font-bold leading-4 tabular-nums text-text">{telefone}</span>
+      )}
     </button>
   );
 }
@@ -876,7 +889,9 @@ function VisaoDeMes({
           </div>
         ))}
       </div>
-      <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-[repeat(auto-fit,minmax(0,1fr))]">
+      {/* Fork Converzon: a linha da semana cresce com os cards (o do consultório tem
+          quatro linhas) em vez de cortá-los; a grade rola quando passa da tela. */}
+      <div className="grid min-h-0 flex-1 auto-rows-[minmax(6rem,auto)] grid-cols-7 overflow-y-auto" data-grade-do-mes="">
         {semanas.flat().map((d) => {
           const doDia = agendamentos.filter(
             (c) => chaveDoDiaDoInstante(new Date(c.comeca), fuso) === chaveDoDia(d),
