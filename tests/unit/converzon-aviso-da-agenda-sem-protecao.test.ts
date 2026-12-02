@@ -67,7 +67,11 @@ describe("send_whatsapp_message e a proteção da agenda", () => {
 
     expect(r.status).toBe("success");
     expect(assertAgendaEffectSupabase).not.toHaveBeenCalled();
-    expect(sendMessageHandler.mock.calls[0][1].proactiveContext).toBeUndefined();
+    expect(sendMessageHandler).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ proactiveContext: undefined }),
+      expect.anything(),
+    );
   });
 
   it("outro evento: a proteção continua valendo", async () => {
