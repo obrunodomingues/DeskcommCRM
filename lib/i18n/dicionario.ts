@@ -1569,6 +1569,27 @@ export const DICIONARIO: Traducoes = {
     es: "Crea el primero con el botón Nuevo proyecto: las fases y el checklist ya vienen listos según el tipo de servicio.",
   },
   "Nada por aqui.": { es: "Nada por aquí." },
+  // Fork Converzon — tarefas do dia a dia na tela Projetos.
+  "Suas tarefas do dia a dia e a execução de cada serviço vendido.": {
+    es: "Tus tareas del día a día y la ejecución de cada servicio vendido.",
+  },
+  "Tarefas do dia a dia": { es: "Tareas del día a día" },
+  "Anote o que precisa fazer e marque quando terminar.": {
+    es: "Anota lo que tienes que hacer y márcalo cuando termines.",
+  },
+  "Nova tarefa, por exemplo: revisar o site do cliente": {
+    es: "Nueva tarea, por ejemplo: revisar el sitio del cliente",
+  },
+  "Amanhã": { es: "Mañana" },
+  "Escolher data": { es: "Elegir fecha" },
+  "Sem data": { es: "Sin fecha" },
+  "Data da tarefa": { es: "Fecha de la tarea" },
+  "Escolha a data da tarefa.": { es: "Elige la fecha de la tarea." },
+  "Não foi possível criar a tarefa.": { es: "No fue posible crear la tarea." },
+  "Próximos dias": { es: "Próximos días" },
+  "Concluir a tarefa": { es: "Concluir la tarea" },
+  Atrasada: { es: "Atrasada" },
+  "Projetos em execução": { es: "Proyectos en ejecución" },
   "Sem cliente": { es: "Sin cliente" },
   "Fase {n} de {total}": { es: "Fase {n} de {total}" },
   "{feitos} de {total} itens": { es: "{feitos} de {total} ítems" },

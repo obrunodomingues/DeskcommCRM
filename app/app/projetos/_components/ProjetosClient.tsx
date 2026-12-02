@@ -28,6 +28,7 @@ import { Plus } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
 import { NovoProjetoDialog } from "./NovoProjetoDialog";
+import { TarefasDoDia } from "./TarefasDoDia";
 
 /** "2026-11-20" → "20/11" (data de calendário, sem fuso). */
 export function diaMes(iso: string): string {
@@ -36,8 +37,9 @@ export function diaMes(iso: string): string {
 }
 
 /**
- * Fork Converzon — a tela "Projetos": o resumo da semana no topo e o quadro por
- * situação. Cada card leva ao projeto (fases, checklist, notas e histórico).
+ * Fork Converzon — a tela "Projetos": as tarefas soltas do dia a dia no topo
+ * (TarefasDoDia), depois o resumo da semana e o quadro por situação. Cada card
+ * leva ao projeto (fases, checklist, notas e histórico).
  */
 export function ProjetosClient() {
   const t = useT();
@@ -76,7 +78,7 @@ export function ProjetosClient() {
         <div className="min-w-0">
           <h1 className="text-3xl font-semibold">{t("Projetos")}</h1>
           <p className="mt-1 text-base text-text-muted">
-            {t("A execução de cada serviço vendido, do briefing à entrega.")}
+            {t("Suas tarefas do dia a dia e a execução de cada serviço vendido.")}
           </p>
         </div>
         {podeEditar ? (
@@ -87,6 +89,9 @@ export function ProjetosClient() {
         ) : null}
       </header>
 
+      <TarefasDoDia podeEditar={podeEditar} />
+
+      <h2 className="-mb-2 text-lg font-semibold">{t("Projetos em execução")}</h2>
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label={t("Esta semana")}>
         <Resumo titulo={t("Atrasados")} valor={resumo.atrasados} alerta={resumo.atrasados > 0 ? "erro" : null} />
         <Resumo titulo={t("Vencem em 7 dias")} valor={resumo.vencendo} alerta={resumo.vencendo > 0 ? "aviso" : null} />
