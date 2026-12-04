@@ -1,4 +1,8 @@
 "use client";
+import type { BoardData } from "@/lib/kanban/types";
+import { chaveDoQuadro } from "@/hooks/kanban/useBoard";
+import { useApagarContatosCompletos } from "@/hooks/converzon/useApagarContatosCompletos";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
@@ -66,6 +70,11 @@ export function BulkActionBar({
   const activeOrg = useActiveOrg();
   const vocab = resolveVocabulary(vocabulary);
   const bulk = useBulkAction(pipelineId);
+  // Fork Converzon: no consultório, excluir em lote apaga os contatos inteiros
+  // (ver useApagarContatosCompletos). Card sem contato segue a exclusão de sempre.
+  const qc = useQueryClient();
+  const apagarTudo = useApagarContatosCompletos();
+  const consultorio = !!activeOrg?.capacidades_ligadas?.includes("converzon_consultorio");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [loseOpen, setLoseOpen] = useState(false);
   const [tagInput, setTagInput] = useState("");
@@ -180,6 +189,24 @@ export function BulkActionBar({
   };
 
   const runDelete = () => {
+    if (consultorio) {
+      const leads = qc.getQueryData<BoardData>(chaveDoQuadro(pipelineId))?.leads ?? [];
+      const selecionados = leads.filter((l) => selectedIds.includes(l.id));
+      const contatos = selecionados.map((l) => l.contact_id).filter((c): c is string => !!c);
+      const semContato = selectedIds.filter(
+        (id) => !selecionados.some((l) => l.id === id && l.contact_id),
+      );
+      apagarTudo.mutate(contatos, {
+        onSuccess: () => {
+          if (semContato.length > 0) {
+            bulk.mutate({ action: "delete", lead_ids: semContato, params: {} });
+          }
+          setConfirmDelete(false);
+          onClear();
+        },
+      });
+      return;
+    }
     bulk.mutate(
       { action: "delete", lead_ids: selectedIds, params: {} },
       {
@@ -368,7 +395,9 @@ export function BulkActionBar({
                 : `${t("Excluir")} ${selectedIds.length} ${t("selecionados")}?`}
             </DialogTitle>
             <DialogDescription>
-              {t("Esta ação remove o que está selecionado. Não pode ser desfeita.")}
+              {consultorio
+                ? t("Apaga os contatos, as conversas, as mensagens e os cards do funil. Somem também do WhatsApp do CRM. Não pode ser desfeita.")
+                : t("Esta ação remove o que está selecionado. Não pode ser desfeita.")}
               {algumTemProposta && (
                 <> {t("Propostas já enviadas continuam disponíveis em Propostas.")}</>
               )}
@@ -378,7 +407,7 @@ export function BulkActionBar({
             <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
               {t("Cancelar")}
             </Button>
-            <Button variant="destructive" onClick={runDelete} disabled={bulk.isPending}>
+            <Button variant="destructive" onClick={runDelete} disabled={bulk.isPending || apagarTudo.isPending}>
               {t("Excluir")}
             </Button>
           </DialogFooter>

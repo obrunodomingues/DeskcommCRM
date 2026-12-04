@@ -33,6 +33,7 @@ import {
 import { TokenCounter } from "@/lib/ui/TokenCounter";
 import { Info } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
+import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 import Link from "next/link";
 
 import { TETO_TOOLS_POR_AGENTE } from "@/lib/mcp/tools/selecao-por-pacote";
@@ -66,6 +67,7 @@ import {
 } from "../_actions";
 
 import {
+  TETO_CARACTERES_PROMPT_AGENTE,
   versionCreateSchema,
   agentMcpCreateSchema,
   agentMcpPatchSchema,
@@ -388,6 +390,7 @@ function toVersionPayload(s: FormState) {
 
 export function AgentForm(props: Props) {
   const t = useT();
+  const idioma = useIdioma();
   const funis = props.funis ?? [];
   const materiais = props.materiais ?? [];
   const router = useRouter();
@@ -448,6 +451,9 @@ export function AgentForm(props: Props) {
   const credSt = cred ? credentialStatus(cred) : null;
   const channelSession = props.channelSessions.find((c) => c.id === form.channel_session_id);
   const modelMeta = useModelMeta(form.provider, form.model);
+  // O schema do servidor também apara o espaço externo antes da contagem.
+  const tamanhoDoPrompt = form.system_prompt.trim().length;
+  const excessoDoPrompt = tamanhoDoPrompt - TETO_CARACTERES_PROMPT_AGENTE;
 
   // ---------------------------------------------------------------------
   // Validação (espelha versionCreateSchema, no client; server revalida).
@@ -465,16 +471,15 @@ export function AgentForm(props: Props) {
     // aviso chegaria como erro genérico, depois de a versão já ter sido gravada.
     if (!Number.isInteger(form.priority) || form.priority < 0 || form.priority > 1000)
       errors.priority = t("A ordem de preferência vai de 0 a 1000.");
-    if (form.system_prompt.trim().length < 10)
+    if (tamanhoDoPrompt < 10)
       errors.system_prompt = t("Escreva as instruções do agente (pelo menos uma frase).");
-    // `.trim()` porque é o que o servidor mede: `z.string().trim().max(20000)`
-    // em lib/ai/agents/validation.ts — o trim roda ANTES do max. Duas réguas
-    // diferentes barrariam aqui um texto que o servidor aceitaria.
-    const tamanhoDoPrompt = form.system_prompt.trim().length;
-    if (tamanhoDoPrompt > 20000)
-      errors.system_prompt =
-        `${t("As instruções têm")} ${tamanhoDoPrompt.toLocaleString("pt-BR")} ${t("caracteres, e o máximo é 20.000. Corte")} ` +
-        `${(tamanhoDoPrompt - 20000).toLocaleString("pt-BR")} ${t("para conseguir salvar.")}`;
+    if (excessoDoPrompt > 0)
+      errors.system_prompt = t(
+        "As instruções têm {tamanho} caracteres, e o máximo é {limite}. Corte {excesso} para conseguir salvar.",
+      )
+        .replace("{tamanho}", tamanhoDoPrompt.toLocaleString(idioma))
+        .replace("{limite}", TETO_CARACTERES_PROMPT_AGENTE.toLocaleString(idioma))
+        .replace("{excesso}", excessoDoPrompt.toLocaleString(idioma));
     if (!form.model) errors.model = t("Escolha o modelo de inteligência artificial.");
     if (!form.credential_id)
       errors.credential_id = t("Escolha a chave de acesso da empresa de inteligência artificial.");
@@ -510,7 +515,7 @@ export function AgentForm(props: Props) {
       }
     }
     return errors;
-  }, [form, t]);
+  }, [form, t, idioma, tamanhoDoPrompt, excessoDoPrompt]);
 
   const isValid = Object.keys(validation).length === 0;
 
@@ -1155,12 +1160,12 @@ export function AgentForm(props: Props) {
                 <span
                   data-testid="contador-do-prompt"
                   className={
-                    form.system_prompt.trim().length > 20000
+                    excessoDoPrompt > 0
                       ? "text-xs text-destructive"
                       : "text-xs text-muted-foreground"
                   }
                 >
-                  {form.system_prompt.trim().length.toLocaleString("pt-BR")}/20.000
+                  {tamanhoDoPrompt.toLocaleString(idioma)}/{TETO_CARACTERES_PROMPT_AGENTE.toLocaleString(idioma)}
                 </span>
                 <TokenCounter
                   text={form.system_prompt}

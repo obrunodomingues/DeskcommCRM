@@ -191,7 +191,7 @@ import {
 import { isStatusSendable } from '../../channels/meta/template-binding';
 import { capabilitiesOf } from '@/lib/channels/capabilities';
 import { renderTemplateBody } from '@/lib/channels/meta/render-template';
-import { esperarComoHumano, manterDigitando } from './atraso-humano';
+import { calcularAtrasoHumano, esperarComoHumano, manterDigitando } from './atraso-humano';
 import { instrucaoDeBolhas, sendInBubbles, splitForSend } from './split-message';
 import { formatarParaWhatsApp } from './formato-whatsapp';
 import type { DisclosureMode } from '../guardrails/disclosure/template';
@@ -3706,6 +3706,21 @@ async function executarTurnoDoAgente(
                     // A pausa humana do turno NÃO mora mais aqui: ela subiu para
                     // `esperaForaDoLock` (paga antes de o guardrail tomar o lock do número) —
                     // issue #654. Neste ponto fica só o jitter anti-ban entre bolhas.
+                    //
+                    // Fork Converzon: entre bolhas, "digitando…" e a espera proporcional à
+                    // bolha que vai sair (nunca abaixo do jitter anti-ban). Sem isto, três
+                    // bolhas chegavam no mesmo segundo e o cliente via a máquina.
+                    antesDaProxima: async (bolha) => {
+                      const canal = liveChannel();
+                      if (canal.signalTyping) {
+                        try {
+                          await canal.signalTyping({ tenantId, conversationId: input.conversationId });
+                        } catch {
+                          // "digitando…" é cortesia: falhar não segura a mensagem.
+                        }
+                      }
+                      await sleep(Math.max(jitter(), calcularAtrasoHumano(bolha, knobsDeAtrasoHumano)));
+                    },
                     send: (bubble) => enviar(bubble),
                   }),
               });

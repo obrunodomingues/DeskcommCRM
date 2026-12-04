@@ -1,5 +1,6 @@
 "use client";
 import { MeetDoCompromisso, type MeetingDetail } from "./MeetDoCompromisso";
+import { AcoesDoCompromissoConverzon } from "./AcoesDoCompromissoConverzon";
 import { SincronizacaoDoCompromisso, type SyncDetail } from "./SincronizacaoDoCompromisso";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -201,6 +202,13 @@ export function DetalheDoCompromisso({
                 )[a.status] ?? a.status,
               )}
             </p>
+            {/* Fork Converzon: abrir a conversa, entrar na teleconsulta e a cor do card. */}
+            <AcoesDoCompromissoConverzon
+              id={a.id}
+              contactId={a.contact_id}
+              conversationId={a.conversation_id}
+              linkDaReuniao={a.meeting?.state === "ready" ? (a.meeting.url ?? null) : null}
+            />
             {a.contact_id ? (
               <Link href={`/app/contacts/${a.contact_id}`} className="underline">
                 {t("Ver contato")}

@@ -1,5 +1,5 @@
 import { assertAgendaEffectSupabase } from "@/lib/agenda/efeito";
-import { protecaoAgendaSupabase } from "@/lib/agenda/protecao-followup";
+import { eventoDaPropriaAgenda, protecaoAgendaSupabase } from "@/lib/agenda/protecao-followup";
 import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import { renderTemplate } from "@/lib/automation/template";
@@ -15,7 +15,8 @@ import { mensagemDeErro } from "@/lib/automation/actions/erro-legivel";
 
 async function postponeUntil(ctx: ActionCtx, config: Record<string, unknown>): Promise<string | null> {
   const contato = checarGuardasDeContato(ctx);
-  if (contato.ok) {
+  // Fork Converzon: a mensagem sobre o próprio compromisso não espera por ele.
+  if (contato.ok && !eventoDaPropriaAgenda(ctx.event?.event_type)) {
     const protection = (await protecaoAgendaSupabase(ctx.admin, ctx.organizationId, [contato.contact.id])).get(contato.contact.id)!;
     if (protection.motivo === "leitura_indisponivel") throw new Error("agenda_read_failed");
     if (protection.adiar) return protection.reavaliar_em;
@@ -57,11 +58,17 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
   const guarda = checarGuardasDeContato(ctx);
   if (!guarda.ok) return { type: "send_whatsapp_message", status: "skipped", detail: { reason: guarda.reason } };
   const contact = guarda.contact;
+  // Fork Converzon: o aviso do próprio compromisso não passa pela proteção da
+  // agenda no envio, como já não passa no adiamento (postponeUntil). Sem isto o
+  // adiamento deixava passar e o envio recusava com `agenda:agendado`.
+  const proativo = eventoDaPropriaAgenda(ctx.event?.event_type)
+    ? undefined
+    : { organizationId: ctx.organizationId, contactId: contact.id };
 
   // O espaçamento é COMPARTILHADO com a ação de IA (mesmo número, mesmo
   // contador) — ver lib/automation/throttle.ts.
   try {
-    await assertAgendaEffectSupabase(ctx.admin, { organizationId: ctx.organizationId, contactId: contact.id });
+    if (proativo) await assertAgendaEffectSupabase(ctx.admin, proativo);
     const boundary = await serviceForAutomation(ctx, contact.id, sessionId);
     const conversationId = boundary.conversation_id;
     // CANAL OFICIAL, janela fechada: a mídia NÃO sai — e o texto NÃO sai sozinho
@@ -84,7 +91,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
       {
         organization_id: ctx.organizationId,
         serviceBoundary: boundary,
-        proactiveContext: { organizationId: ctx.organizationId, contactId: contact.id },
+        proactiveContext: proativo,
         actor: { type: "webhook_source", id: ctx.ruleId },
         requestId: `rule:${ctx.ruleId}`,
       },

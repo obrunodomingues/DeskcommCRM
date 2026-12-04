@@ -18,6 +18,8 @@ import { CartaoDaConexaoGoogle } from "./_components/CartaoDaConexaoGoogle";
 import { AgendaInterativa } from "@/components/agenda/AgendaInterativa";
 import { FiltroDePessoas } from "@/components/agenda/FiltroDePessoas";
 import { HistoricoDaAgenda } from "@/components/agenda/HistoricoDaAgenda";
+import { VisaoDeTresMeses, useAgendamentosDeTresMeses } from "@/components/agenda/VisaoDeTresMeses";
+import { useAuth } from "@/hooks/auth/AuthProvider";
 import type { Agendamento, HorarioLivre, VisaoDaAgenda } from "@/components/agenda/tipos";
 import { EmptyAgenda } from "@/components/empty";
 import { rotuloDoLocal } from "@/lib/agenda/locais";
@@ -199,6 +201,19 @@ export function AgendaClient({
   // vazia) = a pessoa editou, e o tipo novo não pode devolver o que ela apagou.
   const [enderecoEditado, setEnderecoEditado] = React.useState<string | null>(null);
   const [observacao, setObservacao] = React.useState("");
+  // Fork Converzon: no consultório a marcação pela tela grava nascimento e
+  // pagamento na anotação, no MESMO formato do site e da Fernanda
+  // ("Nascimento: dd/mm/aaaa", "Pagamento: …") — é o que o card do mês lê.
+  const [nascimentoDoPaciente, setNascimentoDoPaciente] = React.useState("");
+  const [pagamentoDoPaciente, setPagamentoDoPaciente] = React.useState("");
+  const anotacaoDaFicha = [
+    nascimentoDoPaciente.trim() ? `Nascimento: ${nascimentoDoPaciente.trim()}` : null,
+    pagamentoDoPaciente.trim() ? `Pagamento: ${pagamentoDoPaciente.trim()}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  // A ficha vai na anotação INTERNA, separada da observação (que segue em `description`).
+  const fichaParaGravar = anotacaoDaFicha ? { notes: anotacaoDaFicha } : {};
   const marcar = useMarcarAgendamento();
   const remarcar = useRemarcarAgendamento();
   const cancelar = useCancelarAgendamento();
@@ -252,7 +267,13 @@ export function AgendaClient({
     [busca, caminho],
   );
   const endereco = enderecoEditado ?? tipo?.localDetalhes ?? "";
-  const [visao, setVisao] = React.useState<VisaoDaAgenda>("semana");
+  // Fork Converzon: o consultório abre a agenda no MÊS, com a lista de
+  // próximos recolhida (abre num clique) e a opção de ver três meses de uma vez.
+  const { activeOrg } = useAuth();
+  const consultorio = !!activeOrg?.capacidades_ligadas?.includes("converzon_consultorio");
+  const [visao, setVisao] = React.useState<VisaoDaAgenda>(consultorio ? "mes" : "semana");
+  const [tresMeses, setTresMeses] = React.useState(false);
+  const [listaAberta, setListaAberta] = React.useState(!consultorio);
   /**
    * No CELULAR a agenda abre no DIA, não na semana.
    *
@@ -440,9 +461,18 @@ export function AgendaClient({
    * A GRADE recebe `agendamentosDaGrade` (tudo menos cancelado) — é lá que a ocupação
    * precisa aparecer, e é lá que ela já é desenhada inerte.
    */
+  // Fork Converzon: com "3 meses" ligado, a lista mostra os três meses que a
+  // visão desenha, e não só o recorte da grade escondida atrás dela.
+  const agendamentosDeTresMeses = useAgendamentosDeTresMeses(ancora, tresMeses);
   const agendamentosAcionaveis = React.useMemo(
-    () => agendamentos.filter((a) => a.origem !== "google_sync"),
-    [agendamentos],
+    () =>
+      (tresMeses
+        ? isolada === null
+          ? agendamentosDeTresMeses
+          : agendamentosDeTresMeses.filter((a) => a.responsavelId === isolada)
+        : agendamentos
+      ).filter((a) => a.origem !== "google_sync"),
+    [agendamentos, agendamentosDeTresMeses, isolada, tresMeses],
   );
 
   const passo = visao === "mes" ? 30 : visao === "semana" ? 7 : 1;
@@ -624,8 +654,11 @@ export function AgendaClient({
                 key={v.id}
                 type="button"
                 data-testid={`visao-${v.id}`}
-                aria-pressed={visao === v.id}
-                onClick={() => setVisao(v.id)}
+                aria-pressed={!tresMeses && visao === v.id}
+                onClick={() => {
+                  setTresMeses(false);
+                  setVisao(v.id);
+                }}
                 className={cn(
                   // `min-h-11 px-3` até `lg` — o alternador de visão media
                   // **24px de altura** em 360px (`py-1` em volta de `text-xs`),
@@ -637,7 +670,7 @@ export function AgendaClient({
                   // corte que `components/ui/button.tsx` já usa.
                   "min-h-11 rounded-sm px-3 py-1 text-xs transition-colors duration-fast ease-out lg:min-h-0 lg:px-2.5",
                   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500",
-                  visao === v.id
+                  !tresMeses && visao === v.id
                     ? "bg-accent font-semibold text-accent-foreground"
                     : "text-text-muted hover:bg-surface-elevated hover:text-text",
                 )}
@@ -645,6 +678,26 @@ export function AgendaClient({
                 {t(v.rotulo)}
               </button>
             ))}
+            {consultorio && (
+              <button
+                type="button"
+                data-testid="visao-tres-meses-botao"
+                aria-pressed={tresMeses}
+                onClick={() => {
+                  setVisao("mes");
+                  setTresMeses(true);
+                }}
+                className={cn(
+                  "min-h-11 rounded-sm px-3 py-1 text-xs transition-colors duration-fast ease-out lg:min-h-0 lg:px-2.5",
+                  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500",
+                  tresMeses
+                    ? "bg-accent font-semibold text-accent-foreground"
+                    : "text-text-muted hover:bg-surface-elevated hover:text-text",
+                )}
+              >
+                {t("3 meses")}
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -671,6 +724,8 @@ export function AgendaClient({
             setEmailConvidado("");
             setEnderecoEditado(null);
             setObservacao("");
+                        setNascimentoDoPaciente("");
+                        setPagamentoDoPaciente("");
             // E o próprio cliente, que é o pior dos quatro a sobrar: medido numa
             // instalação real em 2026-09-12, "Novo agendamento" abriu com um
             // contato JÁ selecionado, herdado de uma abertura anterior feita a
@@ -851,6 +906,34 @@ export function AgendaClient({
                     {t("Aparece na descrição do compromisso.")}
                   </p>
                 </div>
+                {consultorio && (
+                  <div className="grid gap-3 sm:grid-cols-2" data-testid="ficha-da-marcacao">
+                    <label className="block text-sm">
+                      {t("Data de nascimento")}
+                      <input
+                        value={nascimentoDoPaciente}
+                        onChange={(e) => setNascimentoDoPaciente(e.target.value)}
+                        placeholder="dd/mm/aaaa"
+                        inputMode="numeric"
+                        className="mt-1 w-full rounded-md border bg-surface p-2 outline-hidden"
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      {t("Particular ou convênio")}
+                      <input
+                        value={pagamentoDoPaciente}
+                        onChange={(e) => setPagamentoDoPaciente(e.target.value)}
+                        placeholder={t("Particular, ou Convênio Cassi")}
+                        list="pagamentos-sugeridos"
+                        className="mt-1 w-full rounded-md border bg-surface p-2 outline-hidden"
+                      />
+                      <datalist id="pagamentos-sugeridos">
+                        <option value="Particular" />
+                        <option value="Convênio" />
+                      </datalist>
+                    </label>
+                  </div>
+                )}
               </>
             ) : null}
           </div>
@@ -935,7 +1018,7 @@ export function AgendaClient({
                     return remarcar
                       .mutateAsync({
                         id: remarcandoId,
-                        revision: agendamentos.find((a) => a.id === remarcandoId)?.revision,
+                        revision: [...agendamentos, ...agendamentosAcionaveis].find((a) => a.id === remarcandoId)?.revision,
                         starts_at: instante,
                         guest_email: convidado,
                       })
@@ -945,6 +1028,8 @@ export function AgendaClient({
                         setEmailConvidado("");
                         setEnderecoEditado(null);
                         setObservacao("");
+                        setNascimentoDoPaciente("");
+                        setPagamentoDoPaciente("");
                         return r;
                       });
                   }
@@ -957,11 +1042,14 @@ export function AgendaClient({
                       guest_email: convidado,
                       location_details: endereco.trim(),
                       description: observacao.trim() || undefined,
+                      ...fichaParaGravar,
                     })
                     .then((r) => {
                       setEmailConvidado("");
                       setEnderecoEditado(null);
                       setObservacao("");
+                        setNascimentoDoPaciente("");
+                        setPagamentoDoPaciente("");
                       // Guardado para o fechamento saber para onde levar a grade.
                       setMarcadoEm(instante);
                       return r;
@@ -1050,7 +1138,7 @@ export function AgendaClient({
                   void cancelar
                     .mutateAsync({
                       id,
-                      revision: agendamentos.find((a) => a.id === id)?.revision,
+                      revision: agendamentosAcionaveis.find((a) => a.id === id)?.revision,
                       reason: motivo.trim(),
                     })
                     .then(
@@ -1095,6 +1183,18 @@ export function AgendaClient({
         não informa nada que a grade — que O DESENHA no horário — já não diga
         melhor. A ocupação continua inteira onde ela serve.
       */}
+      {consultorio && (
+        <button
+          type="button"
+          data-testid="alternar-lista-de-proximos"
+          aria-expanded={listaAberta}
+          onClick={() => setListaAberta((aberta) => !aberta)}
+          className="self-start text-sm font-medium text-text-muted underline-offset-4 hover:text-text hover:underline"
+        >
+          {listaAberta ? t("Esconder a lista de agendamentos") : t("Mostrar a lista de agendamentos")}
+        </button>
+      )}
+      {listaAberta && (
       <HistoricoDaAgenda
         agendamentos={agendamentosAcionaveis}
         pessoas={pessoas}
@@ -1130,25 +1230,26 @@ export function AgendaClient({
         onConfirmar={(id) =>
           desfecho.mutate({
             id,
-            revision: agendamentos.find((a) => a.id === id)?.revision,
+            revision: agendamentosAcionaveis.find((a) => a.id === id)?.revision,
             status: "confirmed",
           })
         }
         onRealizado={(id) =>
           desfecho.mutate({
             id,
-            revision: agendamentos.find((a) => a.id === id)?.revision,
+            revision: agendamentosAcionaveis.find((a) => a.id === id)?.revision,
             status: "completed",
           })
         }
         onFaltou={(id) =>
           desfecho.mutate({
             id,
-            revision: agendamentos.find((a) => a.id === id)?.revision,
+            revision: agendamentosAcionaveis.find((a) => a.id === id)?.revision,
             status: "no_show",
           })
         }
       />
+      )}
 
       {/* ⚠️ O VAZIO NÃO ESCONDE MAIS A GRADE, e o achado veio do CI.
           Isto era um ternário: com zero agendamentos, `EmptyAgenda` entrava NO
@@ -1174,6 +1275,19 @@ export function AgendaClient({
           remarca. Toda a fiação (a consulta de horários da janela desenhada, a
           proposta de remarcação, o otimismo com volta atrás) mora em
           `AgendaInterativa`; aqui fica só o que esta tela já sabia. */}
+      {tresMeses ? (
+        <VisaoDeTresMeses
+          ancora={ancora}
+          agora={new Date()}
+          fuso={fusoDaAgenda}
+          onAbrirDia={(dia) => {
+            setTresMeses(false);
+            setVisao("dia");
+            setAncora(dia);
+          }}
+          className="min-h-0 flex-1"
+        />
+      ) : (
       <AgendaInterativa
         fuso={fusoDaAgenda}
         visao={visao}
@@ -1222,6 +1336,7 @@ export function AgendaClient({
         }}
         className="min-h-0 flex-1"
       />
+      )}
     </div>
   );
 }

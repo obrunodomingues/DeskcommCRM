@@ -10,3 +10,5 @@ import "@/lib/automation/actions/send-email";
 import "@/lib/automation/actions/send-whatsapp";
 import "@/lib/automation/actions/start-message-flow";
 import "@/lib/automation/actions/send-ai-message";
+// Fork Converzon: desmarca as consultas futuras quando o negócio é perdido.
+import "@/lib/converzon/acao-desmarcar-consultas";

@@ -286,7 +286,7 @@ export function AgendaInterativa({
             </>
           ) : (
             <>
-              <span className="font-semibold text-text">{t("Nenhum horário livre neste período.")}</span> {t("Os blocos vazios continuam aqui, e o que estiver publicado fica clicável.")}
+              <span className="font-semibold text-text">{t("Nenhum horário livre neste período.")}</span> {t("Os horários livres respeitam a antecedência mínima de marcação do tipo escolhido. Avance para as próximas semanas para ver os horários que já podem ser marcados.")}
             </>
           )}
         </div>

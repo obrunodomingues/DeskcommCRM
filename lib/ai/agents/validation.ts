@@ -22,6 +22,8 @@ import { IDS_DE_PROVEDOR } from "@/lib/ai/pontos/provedores";
 export const PROVIDERS = IDS_DE_PROVEDOR;
 export type Provider = (typeof PROVIDERS)[number];
 
+export const TETO_CARACTERES_PROMPT_AGENTE = 30_000;
+
 const UUID = z.string().uuid();
 
 const triggerConfigSchema = z
@@ -42,6 +44,12 @@ const triggerConfigSchema = z
             // campo ao salvar e o aviso nunca liga pela tela. O teto é o mesmo
             // de TAMANHO_MAXIMO_DO_TEXTO em aviso-fora-do-horario.ts.
             notice: z.string().max(1000).nullable().optional(),
+            // Fork Converzon: horário próprio por dia (chave "0"–"6"), ex.: o
+            // sábado mais curto. Sem esta linha o Zod descarta ao salvar.
+            por_dia: z
+              .record(z.string().regex(/^[0-6]$/), z.object({ start: z.string(), end: z.string() }))
+              .nullable()
+              .optional(),
           })
           .nullable()
           .optional()
@@ -110,7 +118,7 @@ export type FollowupConfig = z.infer<typeof followupConfigSchema>;
 
 const versionShapeSchema = z
   .object({
-    system_prompt: z.string().trim().min(10).max(20000),
+    system_prompt: z.string().trim().min(10).max(TETO_CARACTERES_PROMPT_AGENTE),
     provider: z.enum(PROVIDERS),
     model: z.string().trim().min(1).max(120),
     /**

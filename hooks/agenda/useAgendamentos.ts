@@ -6,6 +6,7 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 
 import type { Agendamento } from "@/components/agenda/tipos";
+import type { CorDoCard, FichaDoCompromisso } from "@/lib/converzon/ficha-do-compromisso";
 
 /**
  * A forma que a rota devolve — lida do CÓDIGO dela, não da descrição.
@@ -26,6 +27,11 @@ interface AgendamentoListado {
   donoId: string | null;
   contatoId: string | null;
   contatoNome: string | null;
+  /** Fork Converzon. */
+  tipo?: { slug: string; nome: string } | null;
+  ficha?: FichaDoCompromisso;
+  cor?: CorDoCard | null;
+  meetingUrl?: string | null;
 }
 
 export interface RecorteDaGrade {
@@ -99,6 +105,11 @@ export function useAgendamentos(recorte: RecorteDaGrade | null) {
           // Campo novo é optional e a rota pode ainda não mandá-lo — `?? undefined`
           // mantém o wire tolerante a servidor mais velho que o cliente.
           quemSeraAtendido: a.contatoNome ?? undefined,
+          // Fork Converzon: o que o card do consultório mostra.
+          tipo: a.tipo?.nome || undefined,
+          ficha: a.ficha,
+          cor: a.cor ?? null,
+          linkDaReuniao: a.meetingUrl ?? null,
         }));
       } catch (err) {
         showApiError(err);

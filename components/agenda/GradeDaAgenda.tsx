@@ -34,7 +34,8 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 
 import { corDaTrilha, fundoDaTrilha } from "./paleta";
-import type { Agendamento, Pessoa, VisaoDaAgenda } from "./tipos";
+import type { Agendamento, Pessoa, TrilhaDeCor, VisaoDaAgenda } from "./tipos";
+import { telefoneLegivel } from "@/lib/converzon/ficha-do-compromisso";
 
 /**
  * Altura de uma hora, em pixels. É a régua de toda a grade: posição e duração
@@ -383,11 +384,13 @@ function BlocoDeAgendamento({
   const trilha = pessoa?.trilha ?? 1;
   const doGoogle = agendamento.origem === "google_sync";
   const cancelado = agendamento.situacao === "cancelled";
+  const consultorio = !!agendamento.ficha && !doGoogle;
 
   return (
     <button
       type="button"
       data-testid={`agendamento-${agendamento.id}`}
+      data-card-do-consultorio={consultorio ? "" : undefined}
       data-origem={agendamento.origem}
       data-trilha={trilha}
       data-situacao={agendamento.situacao}
@@ -476,14 +479,41 @@ function BlocoDeAgendamento({
         className="absolute inset-y-0 left-0 w-[3px] rounded-l-sm"
         style={{ backgroundColor: doGoogle ? "var(--color-border-strong)" : corDaTrilha(trilha) }}
       />
-      <span className="ml-1 truncate text-[11px] font-semibold leading-4 text-text">
-        {agendamento.titulo}
-      </span>
-      {duracao >= 45 && (
-        <span className="ml-1 truncate text-[10px] leading-3 tabular-nums text-text-muted">
-          {rotuloHora(comeca, fuso)}
-          {agendamento.quemSeraAtendido ? ` · ${agendamento.quemSeraAtendido}` : ""}
+      {consultorio ? (
+        // Fork Converzon: no consultório, dia e semana mostram a mesma ficha do
+        // card do mês. O que não cabe na altura do horário aparece ao passar o
+        // mouse, quando o card se abre por cima da grade (app/converzon.css).
+        <span className="ml-1 block min-w-0 text-left">
+          <span className="block truncate text-[11px] font-semibold leading-4 text-text">
+            {[rotuloHora(comeca, fuso), tipoCurtoDe(agendamento), agendamento.ficha?.pagamento]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+          {agendamento.quemSeraAtendido && (
+            <span className="block truncate text-[11px] leading-4 text-text">{agendamento.quemSeraAtendido}</span>
+          )}
+          {agendamento.ficha?.nascimento && (
+            <span className="block text-[11px] leading-4 text-text-muted">{agendamento.ficha.nascimento}</span>
+          )}
+          {telefoneLegivel(agendamento.ficha?.telefone) && (
+            <span className="block text-[12px] font-bold leading-4 tabular-nums text-text">
+              {telefoneLegivel(agendamento.ficha?.telefone)}
+            </span>
+          )}
+          <AnotacaoDoCard anotacao={agendamento.ficha?.anotacao} />
         </span>
+      ) : (
+        <>
+          <span className="ml-1 truncate text-[11px] font-semibold leading-4 text-text">
+            {agendamento.titulo}
+          </span>
+          {duracao >= 45 && (
+            <span className="ml-1 truncate text-[10px] leading-3 tabular-nums text-text-muted">
+              {rotuloHora(comeca, fuso)}
+              {agendamento.quemSeraAtendido ? ` · ${agendamento.quemSeraAtendido}` : ""}
+            </span>
+          )}
+        </>
       )}
     </button>
   );
@@ -704,18 +734,140 @@ function ColunaDeDia({
   );
 }
 
+/**
+ * Fork Converzon — o card do mês no consultório, feito para ser lido e IMPRESSO
+ * (o consultório imprime a agenda do mês): o cabeçalho e o paciente em três
+ * linhas, sem cortar texto, com o telefone em destaque na última.
+ *
+ *   14:00 · Presencial · Particular
+ *   Maria Souza
+ *   08/03/1970
+ *   (61) 99999-0000
+ *
+ * O tipo perde o "Consulta" da frente ("Consulta presencial" vira
+ * "Presencial"): no card apertado, a palavra que distingue é a segunda.
+ * O que faltar na ficha simplesmente não aparece. A cor que o consultório
+ * escolheu (`agendamento.cor`) pinta o fundo; sem ela, a trilha de sempre.
+ */
+const FUNDO_DA_COR: Record<string, string> = {
+  vermelho: "color-mix(in oklab, #e5484d 22%, transparent)",
+  laranja: "color-mix(in oklab, #f76b15 22%, transparent)",
+  amarelo: "color-mix(in oklab, #ffc53d 30%, transparent)",
+  verde: "color-mix(in oklab, #30a46c 22%, transparent)",
+  azul: "color-mix(in oklab, #0090ff 20%, transparent)",
+  roxo: "color-mix(in oklab, #8e4ec6 20%, transparent)",
+};
+export const FAIXA_DA_COR: Record<string, string> = {
+  vermelho: "#e5484d",
+  laranja: "#f76b15",
+  amarelo: "#e2a336",
+  verde: "#30a46c",
+  azul: "#0090ff",
+  roxo: "#8e4ec6",
+};
+
+/** "Consulta presencial" vira "Presencial": no card apertado, a palavra que distingue é a segunda. */
+function tipoCurtoDe(c: Agendamento): string {
+  return (c.tipo ?? c.titulo).replace(/^consulta\s+(\S)/i, (_, l: string) => l.toUpperCase());
+}
+
+/**
+ * Fork Converzon — a anotação interna do compromisso, escondida no card e aberta
+ * ao passar o mouse (CSS `[data-card-do-consultorio]` em app/converzon.css).
+ */
+function AnotacaoDoCard({ anotacao }: { anotacao: string | null | undefined }) {
+  if (!anotacao) return null;
+  return (
+    <span data-anotacao-do-card="" className="mt-1 block whitespace-pre-line border-t border-border/60 pt-1 text-[11px] leading-4 text-text">
+      {anotacao}
+    </span>
+  );
+}
+
+function CardDoMesDoConsultorio({
+  agendamento: c,
+  fuso,
+  trilha,
+  arrastavel,
+  onAbrir,
+  onComecarArraste,
+  onTerminarArraste,
+}: {
+  agendamento: Agendamento;
+  fuso: string;
+  trilha: TrilhaDeCor;
+  arrastavel: boolean;
+  onAbrir?: (id: string) => void;
+  onComecarArraste: (id: string) => void;
+  onTerminarArraste: () => void;
+}) {
+  const cancelado = c.situacao === "cancelled";
+  const cabecalho = [rotuloHora(new Date(c.comeca), fuso), tipoCurtoDe(c), c.ficha?.pagamento]
+    .filter(Boolean)
+    .join(" · ");
+  const telefone = telefoneLegivel(c.ficha?.telefone);
+  return (
+    <button
+      type="button"
+      data-testid={`chip-mes-${c.id}`}
+      data-origem={c.origem}
+      data-cor={c.cor ?? undefined}
+      draggable={arrastavel}
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/plain", c.id);
+        e.dataTransfer.effectAllowed = "move";
+        onComecarArraste(c.id);
+      }}
+      onDragEnd={onTerminarArraste}
+      onClick={() => onAbrir?.(c.id)}
+      className={cn(
+        "relative block w-full overflow-hidden rounded-sm py-1 pl-2.5 pr-1.5 text-left",
+        "hover:ring-1 hover:ring-border-strong",
+        arrastavel && "cursor-grab active:cursor-grabbing",
+        cancelado && "line-through opacity-55",
+      )}
+      style={{ background: c.cor ? FUNDO_DA_COR[c.cor] : fundoDaTrilha(trilha, 14) }}
+      data-card-do-consultorio=""
+      title={[cabecalho, c.quemSeraAtendido, c.ficha?.nascimento, telefone].filter(Boolean).join(" | ")}
+    >
+      <span
+        aria-hidden
+        className="absolute inset-y-0 left-0 w-[3px]"
+        style={{ backgroundColor: c.cor ? FAIXA_DA_COR[c.cor] : corDaTrilha(trilha) }}
+      />
+      <span className="block break-words text-[11px] font-semibold leading-4 text-text">{cabecalho}</span>
+      {c.quemSeraAtendido && (
+        <span className="block break-words text-[11px] leading-4 text-text">{c.quemSeraAtendido}</span>
+      )}
+      {c.ficha?.nascimento && (
+        <span className="block text-[11px] leading-4 text-text-muted">{c.ficha.nascimento}</span>
+      )}
+      {telefone && (
+        <span className="block text-[12px] font-bold leading-4 tabular-nums text-text">{telefone}</span>
+      )}
+      <AnotacaoDoCard anotacao={c.ficha?.anotacao} />
+    </button>
+  );
+}
+
 function VisaoDeMes({
   ancora,
   agora,
   fuso,
   agendamentos,
   pessoas,
+  onAbrir,
+  interacao,
 }: {
   ancora: Date;
   agora: Date;
   fuso: string;
   agendamentos: Agendamento[];
   pessoas: Pessoa[];
+  /** Fork Converzon: tocar no card do mês abre o compromisso, como na semana. */
+  onAbrir?: (id: string) => void;
+  /** Fork Converzon: arrastar o card para outro dia remarca, pelo mesmo `onArrastarPara`. */
+  interacao?: InteracaoDaGrade;
 }) {
   const t = useT();
   const localeDaData = useLocaleDeData();
@@ -731,6 +883,48 @@ function VisaoDeMes({
     Array.from({ length: 7 }, (_, d) => addDays(primeiro, s * 7 + d)),
   );
 
+  // Fork Converzon: o card do mês mostra a ficha inteira (horário, tipo,
+  // pagamento; nome, nascimento, celular) e cabe até três por dia.
+  const CARDS_POR_DIA = 3;
+  const [arrastandoId, setArrastandoId] = React.useState<string | null>(null);
+  const [diaSobOPonteiro, setDiaSobOPonteiro] = React.useState<string | null>(null);
+  const podeArrastar = (c: Agendamento) =>
+    !!interacao?.onArrastarPara && c.origem !== "google_sync" && c.situacao !== "cancelled";
+
+  /**
+   * Soltar num dia: o horário PUBLICADO daquele dia na mesma hora do card; sem
+   * ele, o primeiro publicado do dia; sem nenhum, ENCAIXE na mesma hora do card.
+   *
+   * Quem arrasta é sempre uma pessoa da equipe (a grade só recebe
+   * `onArrastarPara` junto com `onMarcarEm`), e a rota deixa pessoa marcar fora
+   * da grade conferindo só a ocupação real (`exigeSemSobreposicao`). Exigir
+   * horário publicado aqui travava a remarcação dentro da antecedência mínima
+   * do tipo (7 dias no consultório), que é regra para a IA e o site.
+   * Dia que já passou continua recusado.
+   */
+  function soltarNoDia(id: string, chave: string) {
+    const card = agendamentos.find((a) => a.id === id);
+    if (!card || !interacao?.onArrastarPara) return;
+    if (chaveDoDiaDoInstante(new Date(card.comeca), fuso) === chave) return;
+    const publicados = interacao.horariosPorDia[chave] ?? [];
+    const mesmaHora = publicados.find(
+      (h) => rotuloHora(new Date(h.instante), fuso) === rotuloHora(new Date(card.comeca), fuso),
+    );
+    const publicado = mesmaHora ?? publicados[0] ?? null;
+    if (publicado) {
+      interacao.onArrastarPara({ id, instante: publicado.instante, razao: "" });
+      return;
+    }
+    const p = partesNoFuso(new Date(card.comeca), fuso);
+    const encaixe = instanteDoMinuto(new Date(`${chave}T12:00:00`), p.hora * 60 + p.minuto, fuso);
+    const passou = encaixe.getTime() <= agora.getTime();
+    interacao.onArrastarPara({
+      id,
+      instante: passou ? null : encaixe.toISOString(),
+      razao: passou ? t("Esse horário já passou.") : "",
+    });
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="grid grid-cols-7 border-b border-border">
@@ -743,19 +937,43 @@ function VisaoDeMes({
           </div>
         ))}
       </div>
-      <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-[repeat(auto-fit,minmax(0,1fr))]">
+      {/* Fork Converzon: a linha da semana cresce com os cards (o do consultório tem
+          quatro linhas) em vez de cortá-los; a grade rola quando passa da tela. */}
+      <div className="grid min-h-0 flex-1 auto-rows-[minmax(6rem,auto)] grid-cols-7 overflow-y-auto" data-grade-do-mes="">
         {semanas.flat().map((d) => {
           const doDia = agendamentos.filter(
             (c) => chaveDoDiaDoInstante(new Date(c.comeca), fuso) === chaveDoDia(d),
           );
           const doMes = isSameMonth(d, ancora);
+          const chave = chaveDoDia(d);
           return (
             <div
               key={d.toISOString()}
               data-testid={`celula-mes-${format(d, "yyyy-MM-dd")}`}
+              onDragOver={
+                arrastandoId
+                  ? (e) => {
+                      e.preventDefault();
+                      if (diaSobOPonteiro !== chave) setDiaSobOPonteiro(chave);
+                    }
+                  : undefined
+              }
+              onDragLeave={arrastandoId ? () => setDiaSobOPonteiro(null) : undefined}
+              onDrop={
+                arrastandoId
+                  ? (e) => {
+                      e.preventDefault();
+                      const id = e.dataTransfer.getData("text/plain") || arrastandoId;
+                      setArrastandoId(null);
+                      setDiaSobOPonteiro(null);
+                      soltarNoDia(id, chave);
+                    }
+                  : undefined
+              }
               className={cn(
-                "min-h-20 border-b border-r border-border p-1",
+                "min-h-24 border-b border-r border-border p-1",
                 !doMes && "bg-surface-elevated/30",
+                diaSobOPonteiro === chave && "bg-accent/10 ring-1 ring-inset ring-accent",
               )}
             >
               <div className="mb-1 flex items-center justify-between px-0.5">
@@ -771,15 +989,32 @@ function VisaoDeMes({
                 >
                   {format(d, "d")}
                 </span>
-                {doDia.length > 2 && (
+                {doDia.length > CARDS_POR_DIA && (
                   <span className="text-[10px] tabular-nums text-text-subtle">
-                    +{doDia.length - 2}
+                    +{doDia.length - CARDS_POR_DIA}
                   </span>
                 )}
               </div>
               <div className="space-y-0.5">
-                {doDia.slice(0, 2).map((c) => {
+                {doDia.slice(0, CARDS_POR_DIA).map((c) => {
                   const trilha = pessoas.find((p) => p.id === c.responsavelId)?.trilha ?? 1;
+                  if (c.ficha && c.origem !== "google_sync") {
+                    return (
+                      <CardDoMesDoConsultorio
+                        key={c.id}
+                        agendamento={c}
+                        fuso={fuso}
+                        trilha={trilha}
+                        arrastavel={podeArrastar(c)}
+                        onAbrir={onAbrir}
+                        onComecarArraste={(id) => setArrastandoId(id)}
+                        onTerminarArraste={() => {
+                          setArrastandoId(null);
+                          setDiaSobOPonteiro(null);
+                        }}
+                      />
+                    );
+                  }
                   return (
                     <div
                       key={c.id}
@@ -1072,6 +1307,8 @@ export function GradeDaAgenda({
           fuso={fuso}
           agendamentos={agendamentos}
           pessoas={pessoas}
+          onAbrir={onAbrirAgendamento}
+          interacao={interacao}
         />
       ) : (
         // A rolagem mora AQUI dentro, e não na página: `html, body` têm
