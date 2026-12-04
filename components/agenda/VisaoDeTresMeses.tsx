@@ -13,6 +13,30 @@ import { FAIXA_DA_COR } from "./GradeDaAgenda";
 import type { Agendamento } from "./tipos";
 
 /**
+ * Os compromissos dos três meses a partir do mês da âncora. Uma busca por mês: a
+ * rota recusa recorte maior que MAXIMO_DE_DIAS (62), e os três meses juntos
+ * passam disso. A visão e a lista de agendamentos usam a mesma chave do
+ * react-query, então ligar os dois não busca duas vezes.
+ */
+export function useAgendamentosDeTresMeses(ancora: Date, ativo: boolean): Agendamento[] {
+  const inicio = startOfMonth(ancora);
+  const recorteDoMes = (n: number) =>
+    ativo
+      ? {
+          de: addMonths(inicio, n).toISOString(),
+          ate: startOfMonth(addMonths(inicio, n + 1)).toISOString(),
+        }
+      : null;
+  const primeiroMes = useAgendamentos(recorteDoMes(0)).data;
+  const segundoMes = useAgendamentos(recorteDoMes(1)).data;
+  const terceiroMes = useAgendamentos(recorteDoMes(2)).data;
+  return React.useMemo(
+    () => [...(primeiroMes ?? []), ...(segundoMes ?? []), ...(terceiroMes ?? [])],
+    [primeiroMes, segundoMes, terceiroMes],
+  );
+}
+
+/**
  * Fork Converzon — três meses de agenda de uma vez, "como no celular".
  *
  * Visão panorâmica para achar horário vago e remarcar: cada dia mostra só uma
@@ -37,21 +61,11 @@ export function VisaoDeTresMeses({
   const localeDaData = useLocaleDeData();
   const inicio = startOfMonth(ancora);
   const meses = [inicio, addMonths(inicio, 1), addMonths(inicio, 2)];
-  // Uma busca por mês: a rota recusa recorte maior que MAXIMO_DE_DIAS (62), e os
-  // três meses juntos passam disso. Com uma busca só, a tela ficava sem marca.
-  // Objeto novo a cada render é seguro aqui: a chave do react-query compara pelo
-  // conteúdo (de/ate), então a busca só refaz quando o mês de início muda.
-  const recorteDoMes = (mes: Date) => ({
-    de: mes.toISOString(),
-    ate: startOfMonth(addMonths(mes, 1)).toISOString(),
-  });
-  const primeiroMes = useAgendamentos(recorteDoMes(inicio)).data;
-  const segundoMes = useAgendamentos(recorteDoMes(addMonths(inicio, 1))).data;
-  const terceiroMes = useAgendamentos(recorteDoMes(addMonths(inicio, 2))).data;
+  const todos = useAgendamentosDeTresMeses(ancora, true);
 
   const porDia = React.useMemo(() => {
     const mapa = new Map<string, Agendamento[]>();
-    for (const a of [...(primeiroMes ?? []), ...(segundoMes ?? []), ...(terceiroMes ?? [])]) {
+    for (const a of todos) {
       if (a.situacao === "cancelled") continue;
       const chave = diaLocalISO(new Date(a.comeca), fuso);
       const lista = mapa.get(chave) ?? [];
@@ -59,7 +73,7 @@ export function VisaoDeTresMeses({
       mapa.set(chave, lista);
     }
     return mapa;
-  }, [primeiroMes, segundoMes, terceiroMes, fuso]);
+  }, [todos, fuso]);
 
   const hoje = diaLocalISO(agora, fuso);
 

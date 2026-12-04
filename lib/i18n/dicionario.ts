@@ -10781,6 +10781,7 @@ export const DICIONARIO: Traducoes = {
   "Não consegui carregar os horários.": { es: "No pude cargar los horarios." },
   "Os blocos ficam bloqueados até eu conseguir — é mais seguro que oferecer um horário que talvez não exista.": { es: "Los bloques seguirán bloqueados hasta que pueda cargarlos: es más seguro que ofrecer un horario que quizá no exista." },
   "Nenhum horário livre neste período.": { es: "No hay horarios libres en este período." },
+  "Os horários livres respeitam a antecedência mínima de marcação do tipo escolhido. Avance para as próximas semanas para ver os horários que já podem ser marcados.": { es: "Los horarios libres respetan la antelación mínima de reserva del tipo elegido. Avance a las próximas semanas para ver los horarios que ya se pueden reservar." },
   "Os blocos vazios continuam aqui, e o que estiver publicado fica clicável.": { es: "Los bloques vacíos siguen aquí y puedes hacer clic en lo que esté publicado." },
   "Remarcar": { es: "Reprogramar" },
   "para": { es: "para" },

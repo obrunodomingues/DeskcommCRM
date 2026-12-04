@@ -633,19 +633,23 @@ export async function createLeadHandler(
 
   if (input.contact_id) await contatoDaOrgOrThrow(supabase, ctx, input.contact_id);
 
-  // next position_in_stage = MAX + 1000.
-  const { data: maxRow, error: maxErr } = await supabase
+  // Fork Converzon: o negócio novo nasce no TOPO da coluna (MIN - 1000), não no
+  // fim. Ver o mesmo cálculo no move, abaixo.
+  const { data: minRow, error: maxErr } = await supabase
     .from("crm_leads")
     .select("position_in_stage")
     .eq("stage_id", input.stage_id)
-    .order("position_in_stage", { ascending: false })
+    .order("position_in_stage", { ascending: true })
     .limit(1)
     .maybeSingle();
 
   if (maxErr) {
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, maxErr.message);
   }
-  const nextPos = maxRow?.position_in_stage ? Number(maxRow.position_in_stage) + 1000 : 1000;
+  const nextPos =
+    minRow?.position_in_stage !== null && minRow?.position_in_stage !== undefined
+      ? Number(minRow.position_in_stage) - 1000
+      : 1000;
 
   // Nascer com dono e sem owner_kind é drift silencioso (o CHECK aceita kind
   // null): o lead teria dono e sumiria do filtro e das métricas por kind.
@@ -1237,14 +1241,20 @@ export async function moveLeadHandler(
 
   let position = input.position_in_stage;
   if (position === undefined) {
-    const { data: maxRow } = await supabase
+    // Fork Converzon: quem move sem escolher posição (automação, IA) põe o card
+    // no TOPO da coluna (MIN - 1000), e não no fim: o que acabou de acontecer
+    // fica à vista. O arrasto do quadro manda a posição e continua valendo.
+    const { data: minRow } = await supabase
       .from("crm_leads")
       .select("position_in_stage")
       .eq("stage_id", input.to_stage_id)
-      .order("position_in_stage", { ascending: false })
+      .order("position_in_stage", { ascending: true })
       .limit(1)
       .maybeSingle();
-    position = maxRow?.position_in_stage ? Number(maxRow.position_in_stage) + 1000 : 1000;
+    position =
+      minRow?.position_in_stage !== null && minRow?.position_in_stage !== undefined
+        ? Number(minRow.position_in_stage) - 1000
+        : 1000;
   }
 
   // ── A MESMA ETAPA É REORDENAÇÃO, NÃO ENTRADA ────────────────────────────────

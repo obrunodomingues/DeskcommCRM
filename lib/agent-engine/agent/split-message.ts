@@ -147,6 +147,12 @@ export interface SendInBubblesOpts<T extends BubbleOutcome = BubbleOutcome> {
    */
   antesDaPrimeira?: (primeiraBolha: string) => Promise<void>;
   /**
+   * Fork Converzon: a pausa ENTRE bolhas, no lugar do jitter puro. Recebe a
+   * bolha que vai sair e cuida do "digitando…" e da espera proporcional a ela
+   * (quem chama garante o piso do anti-ban). Ausente = o jitter de antes.
+   */
+  antesDaProxima?: (bolha: string) => Promise<void>;
+  /**
    * Quantas bolhas ainda cabem no teto de mensagens do turno (MAX_SENDS_PER_TURN).
    * Um parágrafo = uma bolha, então sem isto um único send_message de 7 parágrafos
    * sairia em 7 mensagens físicas, passando do teto que existe para barrar isso.
@@ -236,6 +242,7 @@ export async function sendInBubbles<T extends BubbleOutcome>(
     // Antes da 1ª: o atraso humano do turno. Entre as demais: o jitter anti-ban
     // que já existia. Nunca os dois na mesma pausa.
     if (i === 0) await opts.antesDaPrimeira?.(bubbles[0]!);
+    else if (opts.antesDaProxima) await opts.antesDaProxima(bubbles[i]!);
     else await opts.sleep(opts.jitter());
     last = await opts.send(bubbles[i]!);
     if (!OK_KINDS.has(last.kind)) return last; // veto/bloqueio/falha: para aqui

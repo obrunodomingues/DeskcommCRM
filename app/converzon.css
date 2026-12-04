@@ -501,3 +501,28 @@ button[data-conversation-id]:hover {
     break-inside: avoid;
   }
 }
+
+/* Fork Converzon: card da agenda do consultório (dia, semana e mês).
+   A anotação interna fica escondida e o card se abre por cima da grade ao
+   passar o mouse ou focar pelo teclado, sem esperar o clique. O !important
+   vence a altura inline que a grade calcula pela duração do compromisso. */
+[data-card-do-consultorio] [data-anotacao-do-card] {
+  display: none;
+}
+[data-card-do-consultorio]:hover,
+[data-card-do-consultorio]:focus-visible {
+  height: auto !important;
+  min-width: 15rem;
+  overflow: visible;
+  z-index: 30;
+  background: var(--color-surface) !important;
+  box-shadow: 0 8px 24px rgb(20 33 61 / 0.18);
+}
+[data-card-do-consultorio]:hover [data-anotacao-do-card],
+[data-card-do-consultorio]:focus-visible [data-anotacao-do-card] {
+  display: block;
+}
+[data-card-do-consultorio]:hover .truncate,
+[data-card-do-consultorio]:focus-visible .truncate {
+  white-space: normal;
+}

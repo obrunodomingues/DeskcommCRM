@@ -27,6 +27,8 @@ export interface FichaDoCompromisso {
   pagamento: string | null;
   origem: OrigemDaMarcacao | null;
   conversaId: string | null;
+  /** A anotação interna inteira, para abrir ao passar o mouse no card. */
+  anotacao?: string | null;
 }
 
 export interface LinhaParaFicha {
@@ -87,6 +89,7 @@ export function fichaDoCompromisso(linha: LinhaParaFicha): FichaDoCompromisso {
     pagamento: resumoDoPagamento(pagamento),
     origem: origemDaMarcacao(linha),
     conversaId: linha.conversation_id ?? null,
+    anotacao: notas.trim() || null,
   };
 }
 

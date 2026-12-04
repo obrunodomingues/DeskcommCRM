@@ -384,11 +384,13 @@ function BlocoDeAgendamento({
   const trilha = pessoa?.trilha ?? 1;
   const doGoogle = agendamento.origem === "google_sync";
   const cancelado = agendamento.situacao === "cancelled";
+  const consultorio = !!agendamento.ficha && !doGoogle;
 
   return (
     <button
       type="button"
       data-testid={`agendamento-${agendamento.id}`}
+      data-card-do-consultorio={consultorio ? "" : undefined}
       data-origem={agendamento.origem}
       data-trilha={trilha}
       data-situacao={agendamento.situacao}
@@ -477,14 +479,41 @@ function BlocoDeAgendamento({
         className="absolute inset-y-0 left-0 w-[3px] rounded-l-sm"
         style={{ backgroundColor: doGoogle ? "var(--color-border-strong)" : corDaTrilha(trilha) }}
       />
-      <span className="ml-1 truncate text-[11px] font-semibold leading-4 text-text">
-        {agendamento.titulo}
-      </span>
-      {duracao >= 45 && (
-        <span className="ml-1 truncate text-[10px] leading-3 tabular-nums text-text-muted">
-          {rotuloHora(comeca, fuso)}
-          {agendamento.quemSeraAtendido ? ` · ${agendamento.quemSeraAtendido}` : ""}
+      {consultorio ? (
+        // Fork Converzon: no consultório, dia e semana mostram a mesma ficha do
+        // card do mês. O que não cabe na altura do horário aparece ao passar o
+        // mouse, quando o card se abre por cima da grade (app/converzon.css).
+        <span className="ml-1 block min-w-0 text-left">
+          <span className="block truncate text-[11px] font-semibold leading-4 text-text">
+            {[rotuloHora(comeca, fuso), tipoCurtoDe(agendamento), agendamento.ficha?.pagamento]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+          {agendamento.quemSeraAtendido && (
+            <span className="block truncate text-[11px] leading-4 text-text">{agendamento.quemSeraAtendido}</span>
+          )}
+          {agendamento.ficha?.nascimento && (
+            <span className="block text-[11px] leading-4 text-text-muted">{agendamento.ficha.nascimento}</span>
+          )}
+          {telefoneLegivel(agendamento.ficha?.telefone) && (
+            <span className="block text-[12px] font-bold leading-4 tabular-nums text-text">
+              {telefoneLegivel(agendamento.ficha?.telefone)}
+            </span>
+          )}
+          <AnotacaoDoCard anotacao={agendamento.ficha?.anotacao} />
         </span>
+      ) : (
+        <>
+          <span className="ml-1 truncate text-[11px] font-semibold leading-4 text-text">
+            {agendamento.titulo}
+          </span>
+          {duracao >= 45 && (
+            <span className="ml-1 truncate text-[10px] leading-3 tabular-nums text-text-muted">
+              {rotuloHora(comeca, fuso)}
+              {agendamento.quemSeraAtendido ? ` · ${agendamento.quemSeraAtendido}` : ""}
+            </span>
+          )}
+        </>
       )}
     </button>
   );
@@ -737,6 +766,24 @@ export const FAIXA_DA_COR: Record<string, string> = {
   roxo: "#8e4ec6",
 };
 
+/** "Consulta presencial" vira "Presencial": no card apertado, a palavra que distingue é a segunda. */
+function tipoCurtoDe(c: Agendamento): string {
+  return (c.tipo ?? c.titulo).replace(/^consulta\s+(\S)/i, (_, l: string) => l.toUpperCase());
+}
+
+/**
+ * Fork Converzon — a anotação interna do compromisso, escondida no card e aberta
+ * ao passar o mouse (CSS `[data-card-do-consultorio]` em app/converzon.css).
+ */
+function AnotacaoDoCard({ anotacao }: { anotacao: string | null | undefined }) {
+  if (!anotacao) return null;
+  return (
+    <span data-anotacao-do-card="" className="mt-1 block whitespace-pre-line border-t border-border/60 pt-1 text-[11px] leading-4 text-text">
+      {anotacao}
+    </span>
+  );
+}
+
 function CardDoMesDoConsultorio({
   agendamento: c,
   fuso,
@@ -755,8 +802,7 @@ function CardDoMesDoConsultorio({
   onTerminarArraste: () => void;
 }) {
   const cancelado = c.situacao === "cancelled";
-  const tipoCurto = (c.tipo ?? c.titulo).replace(/^consulta\s+(\S)/i, (_, l: string) => l.toUpperCase());
-  const cabecalho = [rotuloHora(new Date(c.comeca), fuso), tipoCurto, c.ficha?.pagamento]
+  const cabecalho = [rotuloHora(new Date(c.comeca), fuso), tipoCurtoDe(c), c.ficha?.pagamento]
     .filter(Boolean)
     .join(" · ");
   const telefone = telefoneLegivel(c.ficha?.telefone);
@@ -781,6 +827,7 @@ function CardDoMesDoConsultorio({
         cancelado && "line-through opacity-55",
       )}
       style={{ background: c.cor ? FUNDO_DA_COR[c.cor] : fundoDaTrilha(trilha, 14) }}
+      data-card-do-consultorio=""
       title={[cabecalho, c.quemSeraAtendido, c.ficha?.nascimento, telefone].filter(Boolean).join(" | ")}
     >
       <span
@@ -798,6 +845,7 @@ function CardDoMesDoConsultorio({
       {telefone && (
         <span className="block text-[12px] font-bold leading-4 tabular-nums text-text">{telefone}</span>
       )}
+      <AnotacaoDoCard anotacao={c.ficha?.anotacao} />
     </button>
   );
 }

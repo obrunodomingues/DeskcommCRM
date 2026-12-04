@@ -18,7 +18,7 @@ import { CartaoDaConexaoGoogle } from "./_components/CartaoDaConexaoGoogle";
 import { AgendaInterativa } from "@/components/agenda/AgendaInterativa";
 import { FiltroDePessoas } from "@/components/agenda/FiltroDePessoas";
 import { HistoricoDaAgenda } from "@/components/agenda/HistoricoDaAgenda";
-import { VisaoDeTresMeses } from "@/components/agenda/VisaoDeTresMeses";
+import { VisaoDeTresMeses, useAgendamentosDeTresMeses } from "@/components/agenda/VisaoDeTresMeses";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import type { Agendamento, HorarioLivre, VisaoDaAgenda } from "@/components/agenda/tipos";
 import { EmptyAgenda } from "@/components/empty";
@@ -461,9 +461,18 @@ export function AgendaClient({
    * A GRADE recebe `agendamentosDaGrade` (tudo menos cancelado) — é lá que a ocupação
    * precisa aparecer, e é lá que ela já é desenhada inerte.
    */
+  // Fork Converzon: com "3 meses" ligado, a lista mostra os três meses que a
+  // visão desenha, e não só o recorte da grade escondida atrás dela.
+  const agendamentosDeTresMeses = useAgendamentosDeTresMeses(ancora, tresMeses);
   const agendamentosAcionaveis = React.useMemo(
-    () => agendamentos.filter((a) => a.origem !== "google_sync"),
-    [agendamentos],
+    () =>
+      (tresMeses
+        ? isolada === null
+          ? agendamentosDeTresMeses
+          : agendamentosDeTresMeses.filter((a) => a.responsavelId === isolada)
+        : agendamentos
+      ).filter((a) => a.origem !== "google_sync"),
+    [agendamentos, agendamentosDeTresMeses, isolada, tresMeses],
   );
 
   const passo = visao === "mes" ? 30 : visao === "semana" ? 7 : 1;
@@ -1009,7 +1018,7 @@ export function AgendaClient({
                     return remarcar
                       .mutateAsync({
                         id: remarcandoId,
-                        revision: agendamentos.find((a) => a.id === remarcandoId)?.revision,
+                        revision: [...agendamentos, ...agendamentosAcionaveis].find((a) => a.id === remarcandoId)?.revision,
                         starts_at: instante,
                         guest_email: convidado,
                       })
@@ -1129,7 +1138,7 @@ export function AgendaClient({
                   void cancelar
                     .mutateAsync({
                       id,
-                      revision: agendamentos.find((a) => a.id === id)?.revision,
+                      revision: agendamentosAcionaveis.find((a) => a.id === id)?.revision,
                       reason: motivo.trim(),
                     })
                     .then(
@@ -1221,21 +1230,21 @@ export function AgendaClient({
         onConfirmar={(id) =>
           desfecho.mutate({
             id,
-            revision: agendamentos.find((a) => a.id === id)?.revision,
+            revision: agendamentosAcionaveis.find((a) => a.id === id)?.revision,
             status: "confirmed",
           })
         }
         onRealizado={(id) =>
           desfecho.mutate({
             id,
-            revision: agendamentos.find((a) => a.id === id)?.revision,
+            revision: agendamentosAcionaveis.find((a) => a.id === id)?.revision,
             status: "completed",
           })
         }
         onFaltou={(id) =>
           desfecho.mutate({
             id,
-            revision: agendamentos.find((a) => a.id === id)?.revision,
+            revision: agendamentosAcionaveis.find((a) => a.id === id)?.revision,
             status: "no_show",
           })
         }

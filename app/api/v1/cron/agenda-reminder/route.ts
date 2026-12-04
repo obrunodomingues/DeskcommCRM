@@ -139,6 +139,7 @@ import { audit } from "@/lib/audit";
 import { ensureConversation } from "@/lib/automation/start-conversation";
 import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
 import { espacarEnvio } from "@/lib/automation/throttle";
+import { saudacaoDaHora } from "@/lib/campanhas/renderizador";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
@@ -224,8 +225,8 @@ function tipoDe(linha: CompromissoAVencer): TipoDoCompromisso | null {
  * Sem molde, sai a frase abaixo — o quê, quando e onde. Com molde, as
  * variáveis `{{nome}}`, `{{primeiro_nome}}`, `{{titulo}}`, `{{tipo}}`,
  * `{{dia}}`, `{{hora}}`, `{{endereco}}` e `{{quando}}` são preenchidas com
- * os mesmos dados (e `{{link}}`, o link do Meet quando ele já está pronto —
- * fork Converzon); chave desconhecida fica no texto, para quem digitou
+ * os mesmos dados (e `{{link}}`, o link do Meet quando ele já está pronto, e
+ * `{{saudacao}}`, pela hora do envio — fork Converzon); chave desconhecida fica no texto, para quem digitou
  * `{{foo}}` ver o erro em vez de uma mensagem manca.
  *
  * `reminder_body` / `reminder_bodies` do tipo vencem por degrau; senão
@@ -294,6 +295,9 @@ export function montarLembrete(input: {
     endereco: input.local?.trim() ?? "",
     quando: `${dia} ${t("às")} ${hora}`,
     link: input.link ?? "",
+    // Fork Converzon: "Bom dia", "Boa tarde" ou "Boa noite" na hora do envio,
+    // no fuso do compromisso (a mesma régua das campanhas).
+    saudacao: t(saudacaoDaHora(new Date(), input.timezone)),
   };
 
   const molde = input.molde?.trim();
