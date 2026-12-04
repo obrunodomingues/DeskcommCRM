@@ -123,23 +123,27 @@ describe("editor de instruções do agente", () => {
 });
 
 describe("limite de instruções no servidor", () => {
+  const configuracao = {
+    provider: "anthropic",
+    model: "claude-sonnet-4-6",
+    credential_id: null,
+    channel_session_id: null,
+  };
+
   it("aceita 30.000 caracteres e apara o espaço externo tanto na criação quanto na edição", () => {
     const system_prompt = "a".repeat(30_000);
     const input = { system_prompt: ` ${system_prompt}\n` };
 
-    expect(
-      versionCreateSchema.parse({ ...input, provider: "anthropic", model: "claude-sonnet-4-6" })
-        .system_prompt,
-    ).toBe(system_prompt);
+    expect(versionCreateSchema.parse({ ...configuracao, ...input }).system_prompt).toBe(system_prompt);
     expect(versionPatchSchema.parse(input).system_prompt).toBe(system_prompt);
   });
 
   it("recusa 30.001 caracteres na criação e na edição", () => {
     const system_prompt = "a".repeat(30_001);
-    expect(
-      versionCreateSchema.safeParse({ system_prompt, provider: "anthropic", model: "claude-sonnet-4-6" })
-        .success,
-    ).toBe(false);
-    expect(versionPatchSchema.safeParse({ system_prompt }).success).toBe(false);
+    const criacao = versionCreateSchema.safeParse({ ...configuracao, system_prompt });
+    const edicao = versionPatchSchema.safeParse({ system_prompt });
+
+    expect(criacao.error?.issues).toMatchObject([{ path: ["system_prompt"], code: "too_big" }]);
+    expect(edicao.error?.issues).toMatchObject([{ path: ["system_prompt"], code: "too_big" }]);
   });
 });
