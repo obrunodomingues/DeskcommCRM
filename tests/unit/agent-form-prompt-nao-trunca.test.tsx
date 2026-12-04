@@ -39,6 +39,7 @@ vi.mock("sonner", () => ({
 }));
 
 import { AgentForm } from "@/app/app/ai/agents/[id]/_components/AgentForm";
+import { versionCreateSchema, versionPatchSchema } from "@/lib/ai/agents/validation";
 
 const CREDENCIAIS = [
   {
@@ -83,40 +84,62 @@ describe("editor de instruções do agente", () => {
 
   it("guarda o texto inteiro quando ele passa do limite, em vez de comer o fim", () => {
     const prompt = montar();
-    const gigante = "a".repeat(20_500);
+    const gigante = "a".repeat(30_500);
     fireEvent.change(prompt, { target: { value: gigante } });
     expect(
       prompt.value.length,
       "o campo comeu o fim do texto — é exatamente assim que um prompt vira 19.999 caracteres",
-    ).toBe(20_500);
+    ).toBe(30_500);
   });
 
   it("mostra o tamanho contra o limite enquanto o autor escreve", () => {
     // O aviso que chega ANTES do erro: quem cola um texto grande vê na hora que
     // ele não cabe, em vez de descobrir no salvamento — ou nunca.
     const prompt = montar();
-    fireEvent.change(prompt, { target: { value: "a".repeat(20_500) } });
-    expect(screen.getByTestId("contador-do-prompt")).toHaveTextContent("20.500/20.000");
+    fireEvent.change(prompt, { target: { value: "a".repeat(30_500) } });
+    expect(screen.getByTestId("contador-do-prompt")).toHaveTextContent("30.500/30.000");
   });
 
   it("recusa o salvamento dizendo quanto passou", () => {
     const prompt = montar();
-    fireEvent.change(prompt, { target: { value: "a".repeat(20_500) } });
+    fireEvent.change(prompt, { target: { value: "a".repeat(30_500) } });
     fireEvent.click(screen.getByRole("button", { name: /salvar|criar/i }));
     expect(
-      screen.getByText(/corte 500 para conseguir salvar/i),
+      screen.getByText(/30\.500 caracteres, e o máximo é 30\.000\. Corte 500 para conseguir salvar/i),
       "o aviso precisa dizer QUANTO cortar — sem isso o autor corta no escuro",
     ).toBeInTheDocument();
   });
 
   it("mede o texto como o servidor mede, sem contar espaço de sobra", () => {
-    // O servidor grava `z.string().trim().max(20000)` — o trim roda ANTES do
+    // O servidor grava `z.string().trim().max(TETO_CARACTERES_PROMPT_AGENTE)` — o trim roda ANTES do
     // max. Se a tela contasse os brancos, ela barraria texto que o servidor
     // aceita, e o autor ficaria preso sem entender o motivo.
     const prompt = montar();
-    fireEvent.change(prompt, { target: { value: "a".repeat(20_000) + "\n\n   " } });
-    expect(screen.getByTestId("contador-do-prompt")).toHaveTextContent("20.000/20.000");
+    fireEvent.change(prompt, { target: { value: "a".repeat(30_000) + "\n\n   " } });
+    expect(screen.getByTestId("contador-do-prompt")).toHaveTextContent("30.000/30.000");
     fireEvent.click(screen.getByRole("button", { name: /salvar|criar/i }));
     expect(screen.queryByText(/conseguir salvar/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("limite de instruções no servidor", () => {
+  it("aceita 30.000 caracteres e apara o espaço externo tanto na criação quanto na edição", () => {
+    const system_prompt = "a".repeat(30_000);
+    const input = { system_prompt: ` ${system_prompt}\n` };
+
+    expect(
+      versionCreateSchema.parse({ ...input, provider: "anthropic", model: "claude-sonnet-4-6" })
+        .system_prompt,
+    ).toBe(system_prompt);
+    expect(versionPatchSchema.parse(input).system_prompt).toBe(system_prompt);
+  });
+
+  it("recusa 30.001 caracteres na criação e na edição", () => {
+    const system_prompt = "a".repeat(30_001);
+    expect(
+      versionCreateSchema.safeParse({ system_prompt, provider: "anthropic", model: "claude-sonnet-4-6" })
+        .success,
+    ).toBe(false);
+    expect(versionPatchSchema.safeParse({ system_prompt }).success).toBe(false);
   });
 });

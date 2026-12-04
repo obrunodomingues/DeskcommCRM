@@ -2223,11 +2223,9 @@ export const DICIONARIO: Traducoes = {
   "Escreva as instruções do agente (pelo menos uma frase).": {
     es: "Escribe las instrucciones del agente (al menos una frase).",
   },
-  "As instruções têm": { es: "Las instrucciones tienen" },
-  "caracteres, e o máximo é 20.000. Corte": {
-    es: "caracteres, y el máximo es 20.000. Recorta",
+  "As instruções têm {tamanho} caracteres, e o máximo é {limite}. Corte {excesso} para conseguir salvar.": {
+    es: "Las instrucciones tienen {tamanho} caracteres, y el máximo es {limite}. Recorta {excesso} para poder guardar.",
   },
-  "para conseguir salvar.": { es: "para poder guardar." },
   "Escolha o modelo de inteligência artificial.": {
     es: "Elige el modelo de inteligencia artificial.",
   },

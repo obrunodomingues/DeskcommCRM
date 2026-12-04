@@ -22,6 +22,8 @@ import { IDS_DE_PROVEDOR } from "@/lib/ai/pontos/provedores";
 export const PROVIDERS = IDS_DE_PROVEDOR;
 export type Provider = (typeof PROVIDERS)[number];
 
+export const TETO_CARACTERES_PROMPT_AGENTE = 30_000;
+
 const UUID = z.string().uuid();
 
 const triggerConfigSchema = z
@@ -116,7 +118,7 @@ export type FollowupConfig = z.infer<typeof followupConfigSchema>;
 
 const versionShapeSchema = z
   .object({
-    system_prompt: z.string().trim().min(10).max(20000),
+    system_prompt: z.string().trim().min(10).max(TETO_CARACTERES_PROMPT_AGENTE),
     provider: z.enum(PROVIDERS),
     model: z.string().trim().min(1).max(120),
     /**
