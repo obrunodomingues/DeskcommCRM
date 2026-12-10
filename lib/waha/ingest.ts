@@ -1660,11 +1660,16 @@ async function handleAck(admin: Admin, session: Session, p: WahaPayload): Promis
   // inbound (que é full e sustenta o dedup 23505).
   const bare = bareWaMessageId(p.id);
   const candidates = bare === p.id ? [p.id] : [p.id, bare];
+  // Fork Converzon: o ack só SOBE. O WhatsApp entrega os acks fora de ordem (o
+  // "servidor" chega depois do "entregue" ou do "lido"), e gravar o último que
+  // chegou fazia a mensagem lida voltar a um tique: medido em produção, 234 de
+  // 235 mensagens com ack 1 já tinham `delivered_at`.
   await admin
     .from("messages")
     .update(update)
     .eq("organization_id", session.organization_id)
-    .in("external_id", candidates);
+    .in("external_id", candidates)
+    .or(`ack.is.null,ack.lt.${ack}`);
 }
 
 /**
